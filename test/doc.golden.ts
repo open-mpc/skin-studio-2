@@ -67,6 +67,20 @@ console.log("\nfree-form + Q-Link operations");
   ok("free-form skin round-trips (TUI.json)", again.tui === built.tui);
   ok("free-form skin round-trips (Q-Links.json)", again.qlinks === built.qlinks);
 }
+console.log("\nexplicit Q-Links on grid import");
+{
+  const grid = docFromParamFile([{ key: "cutoff", name: "Cutoff" }, { key: "res", name: "Resonance" }]);
+  for (const [label, slots] of [["custom slots", ["Resonance", "Cutoff"]], ["unassigned slots", []]] as const) {
+    const built = buildDoc(setQlinks(grid, 0, [...slots]));
+    const imported = docFromTui(built.tui, label, built.qlinks).doc;
+    ok(`${label}: import retains the grid layout`, imported.pages[0].controls.every((c) => c.bounds === undefined));
+    const rebuilt = buildDoc(imported);
+    ok(`${label}: TUI round-trips`, rebuilt.tui === built.tui);
+    ok(`${label}: Q-Links round-trip`, rebuilt.qlinks === built.qlinks);
+    const moved = buildDoc(moveControl(imported, 0, 0, 31, 45));
+    ok(`${label}: moving a control keeps Q-Links`, moved.qlinks === built.qlinks);
+  }
+}
 console.log("\nassets: knob strips, backgrounds, placed images");
 {
   const png = renderKit("mpc-red").pngs["knob_uni"].toString("base64"); // any valid PNG
