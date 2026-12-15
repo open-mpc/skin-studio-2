@@ -231,7 +231,7 @@ export function docFromTui(
       nameOf(idx, cdn);
       place({ spec, idx, vis });
     }
-    pagesRaw.push({ name: tab.tabName, raws: freeRaws.length ? [] : raws, free: freeRaws.length ? ordered : [], qb: freeRaws.length ? tab.qlinkBoundsData : undefined });
+    pagesRaw.push({ name: tab.tabName, raws: freeRaws.length ? [] : raws, free: freeRaws.length ? ordered : [], qb: tab.qlinkBoundsData });
   }
 
   // Build the param table: sized to the highest referenced index; unreferenced indices get placeholders.
@@ -263,7 +263,7 @@ export function docFromTui(
       }
     } catch { warnings.push("Q-Links.json could not be read — Q-Links derived from positions"); }
   }
-  const pages: PageSpec[] = pagesRaw.map((p) => {
+  const pages: PageSpec[] = pagesRaw.map((p, pageIndex) => {
     if (p.strip) return { name: p.name, controls: [{ param: params[p.strip.idx].name, full: "repeat" as const, repeatCount: p.strip.count }] };
     const conv = (r: Raw | null): ControlSpec => {
       if (!r) return { empty: true };
@@ -276,14 +276,13 @@ export function docFromTui(
     while (controls.length && controls[controls.length - 1].empty) controls.pop();
     if (p.free.length) controls.push(...p.free.map(conv)); // free-form page: every control in file order, explicit bounds
     const page: PageSpec = { name: p.name, controls };
-    const ex = pageExtras[pagesRaw.indexOf(p)];
+    const ex = pageExtras[pageIndex];
     if (ex?.background) page.background = ex.background;
     if (ex?.images.length) page.images = ex.images.map(({ pidx, vis, ...im }) => ({ ...im, ...(pidx !== undefined ? { param: params[pidx].name } : {}), ...(vis ? { when: { param: params[vis[0]].name, index: vis[1] } } : {}) }));
-    if (p.free.length) {
-      if (p.qb) page.qlinkBounds = p.qb;
-      const qm = qmaps.get(pagesRaw.indexOf(p));
-      if (qm) page.qlinks = qm.map((i) => (i >= 0 && params[i] ? params[i].name : null));
-    }
+    // A grid-aligned layout can still carry an explicit physical Q-Link map.
+    const qm = qmaps.get(pageIndex);
+    if (qm) page.qlinks = qm.map((i) => (i >= 0 && params[i] ? params[i].name : null));
+    if (p.qb && (p.free.length || qm)) page.qlinkBounds = p.qb;
     return page;
   });
   const { style, theme } = coloursFromTui(pd);
